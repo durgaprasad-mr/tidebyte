@@ -2,6 +2,7 @@ export const chapters = [
   {
     name: 'The Ember Coast', icon: 'flame', topic: 'Arrays & strings',
     description: 'The lighthouse at the edge of the world is losing its flame. Follow the coast, recover its signals, and bring the flame home.',
+    lore: 'The lantern feeds on reflected daylight. Years ago, the watch fitted a second mirror beneath the cliffs so that its fire would never go out. Someone moved that mirror to point seaward, away from the tower.',
     encounter: { name: 'The Lantern Warden', description: 'An old guardian blocks the path to the lighthouse. Restore a fragmented distress signal to earn passage.', challenge: 'distress-signal' },
     challenges: [
       {
@@ -53,6 +54,7 @@ export const chapters = [
   {
     name: 'The Salt Archives', icon: 'library-big', topic: 'Stacks & sets',
     description: 'The renewed beacon reveals a stairway into an archive beneath the tide. Recover the records before the water rises.',
+    lore: 'The records describe a city whose streets flooded twice a day by design. Its builders used the current to turn a buried engine. The broken schedules in the archive show that somebody reversed its intake.',
     encounter: { name: 'The Archive Keeper', description: 'The vault will open when you restore the order of a damaged inventory.', challenge: 'archive-keeper' },
     challenges: [
       {
@@ -93,6 +95,7 @@ export const chapters = [
   {
     name: 'The Sunken Crown', icon: 'crown', topic: 'Graphs & paths',
     description: 'The last recovered record charts a route to the city beneath the sea. Find a safe passage and uncover what silenced the coast.',
+    lore: 'The engine was pulling the tide inward to protect a nursery of saltglass off the coast. You reset the gates to give the nursery a gentler current. The tide returned to its old rhythm, and at dawn the beacon shone again.',
     encounter: { name: 'The Tide Engine', description: 'Chart the shortest route through the city to reach its dormant engine.', challenge: 'tide-engine' },
     challenges: [
       {
@@ -122,9 +125,12 @@ export const chapters = [
 ];
 
 export const equipment = [
-  { id: 'compass', name: 'Brass Compass', icon: 'compass', price: 35, description: 'A steady instrument for a coast that keeps changing.' },
-  { id: 'lantern', name: 'Saltglass Lantern', icon: 'lamp', price: 60, description: 'Its pale flame burns even beneath the tide.' },
-  { id: 'cloak', name: 'Warden’s Cloak', icon: 'shield', price: 95, description: 'Woven with threads from the old lighthouse banners.' },
+  { id: 'compass', name: 'Brass Compass', icon: 'compass', slot: 'Charm', price: 35, bonuses: { health: 14 }, description: 'A steady instrument for a coast that keeps changing.' },
+  { id: 'lantern', name: 'Saltglass Lantern', icon: 'lamp', slot: 'Focus', price: 60, bonuses: { magic: 8, ward: 2 }, description: 'Its pale flame burns even beneath the tide.' },
+  { id: 'cloak', name: 'Warden’s Cloak', icon: 'shield', slot: 'Armor', price: 70, bonuses: { armor: 5, ward: 4 }, description: 'Woven from the lighthouse’s old banners.' },
+  { id: 'cutlass', name: 'Reef Cutlass', icon: 'swords', slot: 'Weapon', price: 45, bonuses: { strength: 7 }, description: 'A short blade with a nick in its salt-polished edge.' },
+  { id: 'prism', name: 'Flood Prism', icon: 'lamp', slot: 'Focus', chapter: 1, price: 100, bonuses: { magic: 12, ward: 5 }, description: 'It gathers light from the smallest ripples.' },
+  { id: 'plate', name: 'Tidal Plate', icon: 'shield', slot: 'Armor', chapter: 2, price: 120, bonuses: { health: 20, armor: 8, ward: 6 }, description: 'Laid in overlapping plates to let the tide flow over it.' },
 ];
 
 export const challengeCount = chapters.reduce((total, chapter) => total + chapter.challenges.length, 0);
