@@ -1,0 +1,22 @@
+{
+  "name": "tidebyte",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.4",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",
+    "codemirror": "^6.0.2",
+    "lucide": "npm:lucide-static@^0.577.0",
+    "quickjs-emscripten-core": "^0.32.0"
+  },
+  "devDependencies": {
+    "vite": "^7.3.1"
+  }
+}
