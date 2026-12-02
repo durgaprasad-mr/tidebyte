@@ -5,7 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { findIncident } from '../src/incidents.js';
-import { closedCount, newLab, patchLab, stepOf } from '../src/lab.js';
+import { newLab, patchLab, stepOf } from '../src/lab.js';
+import { caseAvailable, expeditionAction, expeditionScore } from '../src/expedition.js';
 import { languageNames } from '../src/languages.js';
 import { grade, nativeLanguages } from './grading.js';
 
@@ -49,13 +50,18 @@ const createSession = db.prepare('INSERT INTO sessions(token, player_id, expires
 const sessionUser = db.prepare('SELECT players.* FROM players JOIN sessions ON sessions.player_id = players.id WHERE sessions.token = ? AND sessions.expires > ?');
 const deleteSession = db.prepare('DELETE FROM sessions WHERE token = ? OR expires <= ?');
 const readLab = db.prepare('SELECT * FROM lab_progress WHERE player_id = ?');
+// The original closed count remains the ranking column and now includes trial points.
 const saveLab = db.prepare(`
   INSERT INTO lab_progress(player_id, data, closed, closed_at) VALUES (?, ?, ?, ?)
   ON CONFLICT(player_id) DO UPDATE SET data = excluded.data, closed = excluded.closed,
     closed_at = CASE WHEN excluded.closed <> lab_progress.closed THEN excluded.closed_at ELSE lab_progress.closed_at END
 `);
 const readRanking = db.prepare(`
-  SELECT players.username, lab_progress.closed FROM lab_progress JOIN players ON players.id = lab_progress.player_id
+  SELECT players.username, lab_progress.closed AS score,
+    (SELECT COUNT(*) FROM json_each(lab_progress.data, '$.records') AS record
+      WHERE json_type(record.value, '$.closed') = 'object') AS closed,
+    (SELECT COUNT(*) FROM json_each(lab_progress.data, '$.trials')) AS trials
+  FROM lab_progress JOIN players ON players.id = lab_progress.player_id
   WHERE lab_progress.closed > 0 ORDER BY lab_progress.closed DESC, lab_progress.closed_at, players.username LIMIT 50
 `);
 
@@ -90,12 +96,16 @@ function startSession(request, response, player) {
   response.json({ player: publicPlayer(player) });
 }
 
+function saveOutcome(player, current, outcome) {
+  if (outcome.lab) {
+    saveLab.run(player.id, JSON.stringify(outcome.lab), expeditionScore(outcome.lab), Date.now());
+  }
+  return { player: publicPlayer(player, outcome.lab ?? current), message: outcome.message, result: outcome.result };
+}
+
 function recordAction(player, incident, action, value) {
   const current = getLab(player);
-  const outcome = patchLab(current, incident, action, value);
-  if (!outcome.lab) return { player: publicPlayer(player, current), message: outcome.message };
-  saveLab.run(player.id, JSON.stringify(outcome.lab), closedCount(outcome.lab), Date.now());
-  return { player: publicPlayer(player, outcome.lab), message: outcome.message };
+  return saveOutcome(player, current, patchLab(current, incident, action, value));
 }
 
 app.disable('x-powered-by');
@@ -202,6 +212,9 @@ app.post('/api/lab/:action', async (request, response) => {
   if (!incident || !['probe', 'diagnose', 'debrief'].includes(action)) {
     return response.status(400).json({ error: 'Choose an available incident action.' });
   }
+  if (!caseAvailable(getLab(player), id)) {
+    return response.status(409).json({ error: 'Unlock this sector on the station map first.' });
+  }
   if (action === 'probe') {
     if (!Number.isInteger(value) || !incident.probes[value]) {
       return response.status(400).json({ error: 'Choose a probe for this incident.' });
@@ -222,6 +235,18 @@ app.post('/api/lab/:action', async (request, response) => {
     return response.status(400).json({ error: 'Choose a safeguard for this incident.' });
   }
   return response.json(recordAction(player, incident, action, value));
+});
+
+app.post('/api/expedition/:action', (request, response) => {
+  const player = getPlayer(request);
+  if (!player) return response.status(401).json({ error: 'Sign in to save your expedition progress.' });
+  const { action } = request.params;
+  const { id, strategy } = request.body ?? {};
+  if (!['buy', 'equip', 'trial'].includes(action) || typeof id !== 'string') {
+    return response.status(400).json({ error: 'Choose an available expedition action.' });
+  }
+  const current = getLab(player);
+  return response.json(saveOutcome(player, current, expeditionAction(current, action, id, strategy)));
 });
 
 app.use('/api', (_request, response) => response.status(404).json({ error: 'Unknown API route.' }));

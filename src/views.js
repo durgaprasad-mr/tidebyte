@@ -1,26 +1,27 @@
 import { incidents } from './incidents.js';
 import { icon } from './icons.js';
+import { caseAvailable, credits, incidentReward } from './expedition.js';
+import { sectorReports } from './expedition-views.js';
+import { escape } from './html.js';
 import { closedCount, phases, stepOf } from './lab.js';
 import { encodeInput, inputGuide, languageNames } from './languages.js';
-
-export const escape = (value) => String(value).replace(/[&<>"']/g, (character) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[character]);
 
 const json = (value) => escape(JSON.stringify(value) ?? 'undefined');
 const caseLink = (incident) => `#incident/${incident.id}`;
 const progressText = (record) => record?.closed ? 'Closed' : record ? phases[stepOf(record)] : 'Unopened';
 const checked = (flag) => flag ? 'checked' : '';
 
-export function header(title, page, account, online) {
-  const nav = [['desk', 'Incident desk', 'activity'], ['log', 'Shift log', 'book'], ['crew', 'Crew', 'users']];
+export function header(title, page, account, online, lab) {
+  const nav = [['desk', 'Incident desk', 'activity'], ['map', 'Map', 'map'], ['shop', 'Shop', 'store'],
+    ['gear', 'Loadout', 'pack'], ['log', 'Shift log', 'book'], ['crew', 'Crew', 'users']];
   return `<header class="header"><div class="header-inner">
     <a class="brand" href="#desk"><span class="brand-mark">${icon('radio')}</span><span>${escape(title)}</span></a>
     <nav aria-label="Main navigation">${nav.map(([key, label, graphic]) => {
-      const active = page === key || (page === 'incident' && key === 'desk');
+      const active = page === key || (page === 'incident' && key === 'desk') || (page === 'trial' && key === 'map');
       return `<a href="#${key}" ${active ? 'aria-current="page"' : ''}>${icon(graphic)}${label}</a>`;
     }).join('')}</nav>
     <div class="header-actions">
+      <a class="wallet" href="#shop" aria-label="${credits(lab)} supply credits">${icon('coins')}${credits(lab)}</a>
       ${online ? `<button class="account-button" data-action="account" aria-label="${account ? 'Player account' : 'Sign in'}">${icon('user')}<span>${escape(account?.username ?? 'Sign in')}</span></button>` : ''}
       <button class="icon-button" data-action="settings" aria-label="Settings">${icon('settings')}</button>
     </div>
@@ -31,7 +32,7 @@ export function desk(lab) {
   const closed = closedCount(lab);
   const open = incidents.length - closed;
   const next = incidents.find(({ id }) => lab.records[id] && !lab.records[id].closed)
-    ?? incidents.find(({ id }) => !lab.records[id]?.closed);
+    ?? incidents.find(({ id }) => caseAvailable(lab, id) && !lab.records[id]?.closed);
   const inProgress = Object.values(lab.records).filter((record) => !record.closed).length;
   return `<main class="shell desk">
     <section class="hero" aria-labelledby="desk-title">
@@ -39,8 +40,10 @@ export function desk(lab) {
         <p class="overline">${icon('waves')} Coastal monitoring network</p>
         <h1 id="desk-title">Incident desk</h1>
         <p>Faulty signals are coming in from the coast. Reproduce the failure, trace it to the code, and prove your repair.</p>
-        ${next ? `<a class="button primary" href="${caseLink(next)}">${icon('flask')}${lab.records[next.id] ? 'Resume investigation' : 'Start investigation'}</a>`
-          : '<a class="button primary" href="#log">Read your shift log</a>'}
+        <div class="hero-actions">
+          ${next ? `<a class="button primary" href="${caseLink(next)}">${icon('flask')}${lab.records[next.id] ? 'Resume investigation' : 'Start investigation'}</a>` : ''}
+          <a class="button ${next ? 'secondary' : 'primary'}" href="#map">${icon('map')} Station map</a>
+        </div>
       </div>
     </section>
     <div class="desk-grid">
@@ -48,12 +51,14 @@ export function desk(lab) {
         <div class="section-title"><h2 id="queue-title">Incident queue</h2><span>${open} open / ${incidents.length} total</span></div>
         <div class="queue">${incidents.map((incident) => {
           const record = lab.records[incident.id];
-          return `<a class="queue-row" href="${caseLink(incident)}">
-            <span class="queue-icon ${record?.closed ? 'resolved' : ''}">${icon(record?.closed ? 'check' : 'activity')}</span>
+          const available = caseAvailable(lab, incident.id);
+          const tag = available ? 'a' : 'div';
+          return `<${tag} class="queue-row ${available ? '' : 'node-locked'}" ${available ? `href="${caseLink(incident)}"` : ''}>
+            <span class="queue-icon ${record?.closed ? 'resolved' : ''}">${icon(record?.closed ? 'check' : available ? 'activity' : 'lock')}</span>
             <span class="row-title"><strong>${incident.title}</strong><span>${incident.station} · ${incident.topic}</span></span>
             <span class="severity ${incident.severity.toLowerCase()}">${incident.severity}</span>
-            <span class="row-status">${progressText(record)}</span>
-          </a>`;
+            <span class="row-status">${available ? progressText(record) : 'Locked'}</span>
+          </${tag}>`;
         }).join('')}</div>
       </section>
       <aside class="desk-sidebar">
@@ -124,8 +129,10 @@ function stageContent(incident, record, stage, language, languages, formData) {
       ${language === 'javascript' ? '' : `<div class="native-example"><span>Example input</span><pre>${escape(encodeInput(incident.probes[0].args))}</pre></div>`}
       <div class="editor-frame">
         <div class="editor-head"><span>${icon('code')} Repair editor</span>
+          <div class="editor-controls"><output id="repair-clock" aria-label="Repair elapsed time">00:00</output>
+          <button type="button" class="icon-button" data-action="reset-clock" aria-label="Reset repair timer">${icon('timer')}</button>
           <select id="language" aria-label="Programming language">${languages.map((id) =>
-            `<option value="${id}" ${language === id ? 'selected' : ''}>${languageNames[id]}</option>`).join('')}</select></div>
+            `<option value="${id}" ${language === id ? 'selected' : ''}>${languageNames[id]}</option>`).join('')}</select></div></div>
         <div id="code-editor" aria-label="${languageNames[language]} repair"></div>
       </div>
       <div class="editor-actions"><button class="button secondary" data-action="reset-code">Reset code</button>
@@ -134,11 +141,12 @@ function stageContent(incident, record, stage, language, languages, formData) {
   }
   if (record.closed) {
     return `<div class="closure"><span class="closure-icon">${icon('check')}</span>
-      <h2>Incident closed</h2><p>${escape(incident.lesson)}</p>
+      <h2>Incident closed</h2><span class="overline">${icon('coins')} +${incidentReward} supply credits</span><p>${escape(incident.lesson)}</p>
       <dl><div><dt>Safeguard</dt><dd>${escape(incident.protections[incident.protection])}</dd></div>
         <div><dt>Repair language</dt><dd>${languageNames[record.repair.language]}</dd></div>
         ${record.closed.notes ? `<div><dt>Shift note</dt><dd>${escape(record.closed.notes)}</dd></div>` : ''}</dl>
-      <a class="button primary" href="#desk">Back to incident desk</a>
+      <div class="trial-actions"><a class="button primary" href="#map">Continue on station map</a>
+        <a class="button secondary" href="#desk">Back to incident desk</a></div>
     </div>`;
   }
   return `<div class="work-heading"><h2>Close with a debrief</h2><p>All ${incident.tests.length} patch checks passed. Which safeguard would catch this failure next time?</p></div>
@@ -204,19 +212,20 @@ export function logPage(lab) {
         <a class="button secondary" href="${caseLink(incident)}">Review incident</a>
       </article>`;
     }).join('') : '<div class="panel empty"><h2>No closed incidents yet</h2><a class="button primary" href="#desk">Open the incident desk</a></div>'}</div>
+    ${sectorReports(lab)}
   </main>`;
 }
 
 export function crewPage(online) {
   return `<main class="shell page"><div class="page-heading"><p class="overline">${icon('users')} Coastal monitoring network</p>
-    <h1>Crew standings</h1><p>Crews rank by closed incidents. Ties go to the player who reached the count first.</p></div>
+    <h1>Crew standings</h1><p>Each closed incident and cleared trial is worth one point. Ties go to the player who reached the score first.</p></div>
     <section class="panel standings" id="standings" aria-live="polite">${online ? 'Loading standings…' : 'Start the Tidebyte server to use shared standings.'}</section>
   </main>`;
 }
 
 export function standings(players) {
-  return players.length ? `<table><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Closed incidents</th></tr></thead>
-    <tbody>${players.map(({ username, closed }, index) => `<tr><td>${index + 1}</td><td>${escape(username)}</td><td>${closed}</td></tr>`).join('')}</tbody></table>`
+  return players.length ? `<table><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Incidents</th><th scope="col">Trials</th><th scope="col">Points</th></tr></thead>
+    <tbody>${players.map(({ username, closed, trials, score }, index) => `<tr><td>${index + 1}</td><td>${escape(username)}</td><td>${closed}</td><td>${trials}</td><td>${score}</td></tr>`).join('')}</tbody></table>`
     : 'Sign in and close an incident to add your name to the standings.';
 }
 

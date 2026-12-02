@@ -50,6 +50,6 @@ export function patchLab(lab, incident, action, value) {
     message = next ? 'Incident closed and added to your shift log.' : 'Try a safeguard that would catch the specific failure you reproduced.';
   }
   return next
-    ? { lab: { revision: lab.revision + 1, records: { ...lab.records, [incident.id]: next } }, message }
+    ? { lab: { ...lab, revision: lab.revision + 1, records: { ...lab.records, [incident.id]: next } }, message }
     : { message: message ?? 'Complete the current step first.' };
 }

@@ -1,9 +1,12 @@
 import { request } from './api.js';
 import { defaultTitle, storageKey } from './brand.js';
+import { caseAvailable, expeditionAction, findSector, strategies, trialReady } from './expedition.js';
+import { lockedPage, stationMap, supplyPage, trialPage } from './expedition-views.js';
+import { escape } from './html.js';
 import { findIncident } from './incidents.js';
 import { newLab, patchLab, stepOf } from './lab.js';
 import { starter } from './languages.js';
-import { accountDialog, crewPage, desk, escape, header, logPage, settingsDialog, standings, testResults, workbench } from './views.js';
+import { accountDialog, crewPage, desk, header, logPage, settingsDialog, standings, testResults, workbench } from './views.js';
 import './style.css';
 
 const app = document.querySelector('#app');
@@ -27,9 +30,12 @@ let account = null;
 let online = false;
 let languages = ['javascript'];
 let view = { phase: null, message: '', result: null };
+let expeditionView = { strategy: 'guarded', message: '', result: null };
 let editor;
 let pending = false;
 const formDrafts = new Map();
+const repairTimes = new Map();
+let repairClock;
 
 const title = () => guest.title || defaultTitle;
 const lab = () => account?.lab ?? guest.lab;
@@ -41,7 +47,11 @@ function getRoute() {
     const incident = findIncident(id);
     if (incident) return { page, incident };
   }
-  return { page: ['log', 'crew'].includes(page) ? page : 'desk' };
+  if (page === 'trial') {
+    const sector = findSector(id);
+    if (sector) return { page, sector };
+  }
+  return { page: ['log', 'crew', 'map', 'shop', 'gear'].includes(page) ? page : 'desk' };
 }
 
 function incidentStage(record) {
@@ -83,26 +93,51 @@ function loadStandings() {
   });
 }
 
+function repairMilliseconds() {
+  return (repairTimes.get(repairClock.id) ?? 0) + performance.now() - repairClock.started;
+}
+
+function updateRepairClock() {
+  const elapsed = Math.floor(repairMilliseconds() / 1000);
+  document.querySelector('#repair-clock').textContent = [Math.floor(elapsed / 60), elapsed % 60]
+    .map((value) => String(value).padStart(2, '0')).join(':');
+}
+
+function stopRepairClock() {
+  if (!repairClock) return;
+  repairTimes.set(repairClock.id, repairMilliseconds());
+  clearInterval(repairClock.interval);
+  repairClock = undefined;
+}
+
 function render(focus) {
+  stopRepairClock();
   editor?.destroy();
   editor = undefined;
   document.title = title();
-  const { page, incident } = getRoute();
+  const { page, incident, sector } = getRoute();
   let content;
   let stage;
-  if (incident) {
+  if (incident && !caseAvailable(lab(), incident.id)) content = lockedPage('Incident');
+  else if (incident) {
     const record = lab().records[incident.id];
     stage = incidentStage(record);
     content = workbench({ incident, record, stage, language: activeLanguage(incident.id), languages,
       message: view.message, formData: formDrafts.get(draftKey(incident, stage)) });
   } else if (page === 'log') content = logPage(lab());
   else if (page === 'crew') content = crewPage(online);
+  else if (page === 'map') content = stationMap(lab());
+  else if (page === 'shop' || page === 'gear') content = supplyPage(lab(), page === 'shop', expeditionView.message);
+  else if (sector) content = trialReady(lab(), sector) ? trialPage(lab(), sector, expeditionView)
+    : lockedPage('Trial');
   else content = desk(lab());
 
   const footer = account ? `Playing as ${escape(account.username)}` : 'Guest progress is saved in this browser.';
-  app.innerHTML = `${header(title(), page, account, online)}${content}
+  app.innerHTML = `${header(title(), page, account, online, lab())}${content}
     <footer class="footer"><span>${escape(title())}</span><span>${footer}</span></footer>`;
   if (stage === 2) {
+    repairClock = { id: incident.id, started: performance.now(), interval: setInterval(updateRepairClock, 250) };
+    updateRepairClock();
     mountEditor(incident);
     if (view.result) document.querySelector('#test-results').innerHTML = testResults(incident, view.result);
   }
@@ -221,6 +256,65 @@ async function operate(incident, action, value, button) {
   }
 }
 
+function playTrial(sector, outcome, strategy) {
+  const session = { strategy, playing: true, message: '', result: null };
+  expeditionView = session;
+  const { result } = outcome;
+  const threats = sector.threats.map((entry) => ({ ...entry, remaining: entry.hull }));
+  const frames = [...result.rounds];
+  const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280;
+  const rounds = [];
+  function next() {
+    if (expeditionView !== session) return;
+    const round = frames.shift();
+    if (round) {
+      threats.find((entry) => entry.name === round.target).remaining = round.remaining;
+      rounds.push(round);
+      session.result = { ...result, victory: false, threats, rounds, hull: round.hull };
+      render();
+      setTimeout(next, delay);
+      return;
+    }
+    Object.assign(session, { playing: false, result, message: outcome.message });
+    render();
+    const resultHeading = document.querySelector('.trial-display h3');
+    if (resultHeading) {
+      resultHeading.tabIndex = -1;
+      resultHeading.focus({ preventScroll: true });
+      resultHeading.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  render();
+  setTimeout(next, delay);
+}
+
+async function runExpeditionAction(action, id, strategy, button) {
+  if (pending) return;
+  const from = location.hash;
+  const currentUser = account?.username;
+  pending = true;
+  button.disabled = true;
+  let outcome;
+  try {
+    outcome = account ? await request(`expedition/${action}`, { id, strategy })
+      : expeditionAction(lab(), action, id, strategy);
+  } catch (error) {
+    outcome = { message: error.message };
+  } finally {
+    pending = false;
+    if (button.isConnected) button.disabled = false;
+  }
+  if (account?.username !== currentUser) return;
+  adopt(outcome);
+  if (location.hash === from) {
+    if (action === 'trial' && outcome.result) playTrial(findSector(id), outcome, strategy);
+    else {
+      expeditionView = { strategy: strategy ?? expeditionView.strategy, message: outcome.message, result: outcome.result };
+      render();
+    }
+  } else if (!getRoute().incident && (outcome.player || outcome.lab)) render();
+}
+
 function showDialog(content) {
   dialog.innerHTML = content;
   if (!dialog.open) dialog.showModal();
@@ -228,14 +322,20 @@ function showDialog(content) {
 }
 
 app.addEventListener('click', (event) => {
-  const button = event.target.closest('[data-action]');
+  const button = event.target.closest('[data-action], [data-expedition]');
   if (!button || button.disabled) return;
-  const { action, index } = button.dataset;
+  const { action, index, expedition, id } = button.dataset;
+  if (expedition) runExpeditionAction(expedition, id, undefined, button);
   if (action === 'settings') showDialog(settingsDialog(title()));
   if (action === 'account') showDialog(accountDialog(account, false));
   if (action === 'phase') {
     view = { phase: Number(index), message: '', result: view.result };
     render('stage');
+  }
+  if (action === 'reset-clock' && repairClock) {
+    repairTimes.set(repairClock.id, 0);
+    repairClock.started = performance.now();
+    updateRepairClock();
   }
   if (action === 'reset-code' && editor) {
     const { incident } = getRoute();
@@ -248,6 +348,11 @@ app.addEventListener('click', (event) => {
 });
 
 app.addEventListener('change', (event) => {
+  if (event.target.id === 'strategy') {
+    expeditionView.strategy = event.target.value;
+    document.querySelector('#strategy-detail').textContent = strategies[event.target.value].description;
+    return;
+  }
   if (event.target.id !== 'language') return;
   const { incident } = getRoute();
   guest.languages[incident.id] = event.target.value;
@@ -274,6 +379,12 @@ app.addEventListener('input', (event) => {
 
 app.addEventListener('submit', (event) => {
   const form = event.target;
+  if (form.id === 'trial-form') {
+    event.preventDefault();
+    const strategy = new FormData(form).get('strategy');
+    runExpeditionAction('trial', form.dataset.id, strategy, event.submitter ?? form.querySelector('button'));
+    return;
+  }
   if (!form.dataset.task) return;
   event.preventDefault();
   const { incident } = getRoute();
@@ -314,6 +425,7 @@ dialog.addEventListener('submit', async (event) => {
   try {
     const response = await request(`auth/${event.submitter?.value ?? form.dataset.default}`, data);
     account = response.player;
+    expeditionView = { strategy: 'guarded', message: '', result: null };
     view = { phase: null, result: null, message: '' };
     formDrafts.clear();
     if (dialog.open) dialog.close();
@@ -326,6 +438,7 @@ dialog.addEventListener('submit', async (event) => {
 });
 
 window.addEventListener('hashchange', () => {
+  expeditionView = { strategy: 'guarded', message: '', result: null };
   view = { phase: null, result: null, message: '' };
   render('page');
   window.scrollTo(0, 0);

@@ -1,3 +1,10 @@
+import zap from 'lucide/icons/zap.svg?raw';
+import shield from 'lucide/icons/shield.svg?raw';
+import pack from 'lucide/icons/backpack.svg?raw';
+import store from 'lucide/icons/store.svg?raw';
+import map from 'lucide/icons/map.svg?raw';
+import timer from 'lucide/icons/timer-reset.svg?raw';
+import coins from 'lucide/icons/coins.svg?raw';
 import activity from 'lucide/icons/activity.svg?raw';
 import arrowLeft from 'lucide/icons/arrow-left.svg?raw';
 import arrowRight from 'lucide/icons/arrow-right.svg?raw';
@@ -15,5 +22,5 @@ import users from 'lucide/icons/users.svg?raw';
 import waves from 'lucide/icons/waves.svg?raw';
 import x from 'lucide/icons/x.svg?raw';
 
-const icons = { activity, arrowLeft, arrowRight, book, check, clipboard, code, flask, lock, play, radio, settings, user, users, waves, x };
+const icons = { timer, coins, map, store, pack, shield, zap, activity, arrowLeft, arrowRight, book, check, clipboard, code, flask, lock, play, radio, settings, user, users, waves, x };
 export const icon = (name) => icons[name].replace('<svg', '<svg aria-hidden="true" focusable="false"');
