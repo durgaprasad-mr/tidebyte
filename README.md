@@ -36,9 +36,11 @@ Screenshots from the running app. The loadout, trial, and standings use demo acc
 
 ## Play locally
 
-Use Node.js 22.13 or newer.
+Use Git and Node.js 22.13 or newer.
 
 ```sh
+git clone https://github.com/durgaprasad-mr/tidebyte.git
+cd tidebyte
 npm ci
 npm run dev
 ```
@@ -47,7 +49,7 @@ Open the local address printed in the terminal. Guest play includes the full exp
 
 ## Run the full app
 
-Use Node.js 22.13 or newer and a running Docker daemon.
+Start Docker, then run these commands from the cloned Tidebyte directory.
 
 ```sh
 npm ci

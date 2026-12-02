@@ -1,8 +1,9 @@
-import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
+import { newQuickJSWASMModuleFromVariant, newVariant } from 'quickjs-emscripten-core';
 import releaseSync from '@jitl/quickjs-wasmfile-release-sync';
 
-export async function gradeJavaScript({ code, functionName, tests }) {
-  const QuickJS = await newQuickJSWASMModuleFromVariant(releaseSync);
+export async function gradeJavaScript({ code, functionName, tests }, wasmLocation) {
+  const variant = wasmLocation ? newVariant(releaseSync, { wasmLocation }) : releaseSync;
+  const QuickJS = await newQuickJSWASMModuleFromVariant(variant);
   const runtime = QuickJS.newRuntime();
   runtime.setMemoryLimit(16 * 1024 * 1024);
   runtime.setMaxStackSize(512 * 1024);
