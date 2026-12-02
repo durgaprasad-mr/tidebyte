@@ -2,7 +2,7 @@
 
 Tidebyte is a debugging game set in a coastal monitoring network. Six simulated incidents take you from a faulty signal to a tested code repair. The cases cover missing readings, alarm thresholds, duplicate packets, clock rollover, and rolling windows.
 
-![Tidebyte’s incident desk with the six coastal cases and shift status](docs/images/incident-desk.webp)
+![Tidebyte’s incident desk with the six coastal cases and shift status](docs/images/incident-desk.png)
 
 ## How a shift works
 
@@ -16,7 +16,7 @@ Open the incident desk to pick any case or resume an investigation. Crew standin
 <details>
 <summary>See Tidebyte’s repair workspace</summary>
 
-![The deployed water-level function fails three checks, with the probe evidence alongside the editor](docs/images/repair-workspace.webp)
+![The deployed water-level function fails three checks, with the probe evidence alongside the editor](docs/images/repair-workspace.png)
 
 </details>
 
@@ -42,7 +42,7 @@ npm run build
 npm start
 ```
 
-Open [Tidebyte on port 3000](http://localhost:3000). The server supports accounts, synced incident records, shared crew standings, and grading in JavaScript, Python, C, C++, C#, Go, Java, and Rust. The probe always runs the deployed JavaScript function. For repairs in other languages, the editor shows how to read the input and print a JSON result.
+On the computer running the server, open `http://localhost:3000` in a browser. The server supports accounts, synced incident records, shared crew standings, and grading in JavaScript, Python, C, C++, C#, Go, Java, and Rust. The probe always runs the deployed JavaScript function. For repairs in other languages, the editor shows how to read the input and print a JSON result.
 
 Docker builds separate images for the native runners so the app can use only the languages you need. For example, `npm run runner:build -- python cpp` enables Python, C, and C++. Restart the app after building new runner images. Each native submission compiles and runs inside an isolated container with resource limits and networking disabled.
 
@@ -51,7 +51,3 @@ The default database is `data/tidebyte.db`. Set `TIDEBYTE_DB` to change its loca
 ## Rename the app
 
 Open **Settings → App name** to set a name for the current browser. Edit `defaultTitle` in `src/brand.js` to change the default for all visitors, then rebuild. You can rename the GitHub repository in its repository settings.
-
-## Credits
-
-Thanks to Dylan Vidal, Leonard Gofman, and Luke Cullen for the early design inspiration. [Lootcode](https://github.com/Lootcode-Dev/lootcode)
