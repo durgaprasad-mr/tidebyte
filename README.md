@@ -2,7 +2,7 @@
 
 Tidebyte is a coastal coding expedition. Investigate six simulated incidents, earn supply credits by shipping tested repairs, and equip your craft for three sector trials.
 
-![Tidebyte’s incident desk with the six coastal cases and shift status](docs/images/incident-desk.png)
+![Tidebyte’s incident desk with the six coastal cases and shift status](docs/images/tidebyte-incident-desk.png)
 
 ## How a shift works
 
@@ -15,12 +15,22 @@ The **Station map** shows the two incidents and the trial in each sector. Close 
 
 Choose a strategy and run the trial. The craft and simulated threats exchange attacks each round. A first victory opens the next sector and adds credits and a report to your **Shift log**. Crew standings give signed-in players one point per closed incident and one per cleared trial.
 
+## Gameplay gallery
+
 <details>
-<summary>See the station map and repair workspace</summary>
+<summary>View Tidebyte screenshots</summary>
 
-![The station map shows two investigations leading to a trial in each sector](docs/images/station-map.png)
+Screenshots from the running app. The loadout, trial, and standings use demo accounts.
 
-![The deployed water-level function fails three checks, with the probe evidence alongside the editor](docs/images/repair-workspace.png)
+![Tidebyte station map showing which investigations unlock each trial](docs/images/tidebyte-station-map.png)
+
+![Tidebyte repair editor showing the failed checks alongside their probe evidence](docs/images/tidebyte-repair-editor.png)
+
+![Tidebyte’s offshore storm trial in progress, with craft and threat hull meters](docs/images/tidebyte-trial.png)
+
+![Tidebyte loadout showing equipped gear and craft stats](docs/images/tidebyte-loadout.png)
+
+![Tidebyte crew standings showing three demo accounts with their incident and trial scores](docs/images/tidebyte-crew-standings.png)
 
 </details>
 
