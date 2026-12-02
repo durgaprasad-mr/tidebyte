@@ -4,8 +4,8 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { chapters } from '../src/campaign.js';
-import { applyGear, awardBattle, awardSolve, newProgress } from '../src/game.js';
+import { findIncident } from '../src/incidents.js';
+import { closedCount, newLab, patchLab, stepOf } from '../src/lab.js';
 import { languageNames } from '../src/languages.js';
 import { grade, nativeLanguages } from './grading.js';
 
@@ -33,7 +33,13 @@ db.exec(`
     player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     expires INTEGER NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS players_ranking ON players(score DESC, score_time ASC, username ASC);
+  CREATE TABLE IF NOT EXISTS lab_progress (
+    player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    closed INTEGER NOT NULL,
+    closed_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS lab_standings ON lab_progress(closed DESC, closed_at ASC);
 `);
 
 const userByName = db.prepare('SELECT * FROM players WHERE username = ?');
@@ -42,8 +48,16 @@ const deletePlayer = db.prepare('DELETE FROM players WHERE id = ?');
 const createSession = db.prepare('INSERT INTO sessions(token, player_id, expires) VALUES (?, ?, ?)');
 const sessionUser = db.prepare('SELECT players.* FROM players JOIN sessions ON sessions.player_id = players.id WHERE sessions.token = ? AND sessions.expires > ?');
 const deleteSession = db.prepare('DELETE FROM sessions WHERE token = ? OR expires <= ?');
-const save = db.prepare('UPDATE players SET progress = ?, score = ?, score_time = ? WHERE id = ?');
-const readRanking = db.prepare('SELECT username, score FROM players WHERE score > 0 ORDER BY score DESC, score_time, username LIMIT 50');
+const readLab = db.prepare('SELECT * FROM lab_progress WHERE player_id = ?');
+const saveLab = db.prepare(`
+  INSERT INTO lab_progress(player_id, data, closed, closed_at) VALUES (?, ?, ?, ?)
+  ON CONFLICT(player_id) DO UPDATE SET data = excluded.data, closed = excluded.closed,
+    closed_at = CASE WHEN excluded.closed <> lab_progress.closed THEN excluded.closed_at ELSE lab_progress.closed_at END
+`);
+const readRanking = db.prepare(`
+  SELECT players.username, lab_progress.closed FROM lab_progress JOIN players ON players.id = lab_progress.player_id
+  WHERE lab_progress.closed > 0 ORDER BY lab_progress.closed DESC, lab_progress.closed_at, players.username LIMIT 50
+`);
 
 function sessionHash(token) {
   return createHash('sha256').update(token).digest('hex');
@@ -59,8 +73,13 @@ function getPlayer(request) {
   return token ? sessionUser.get(sessionHash(token), Date.now()) : undefined;
 }
 
-function publicPlayer(player) {
-  return player ? { username: player.username, progress: JSON.parse(player.progress) } : null;
+function getLab(player) {
+  const result = readLab.get(player.id);
+  return result ? JSON.parse(result.data) : newLab();
+}
+
+function publicPlayer(player, lab) {
+  return player ? { username: player.username, lab: lab ?? getLab(player) } : null;
 }
 
 function startSession(request, response, player) {
@@ -71,13 +90,12 @@ function startSession(request, response, player) {
   response.json({ player: publicPlayer(player) });
 }
 
-function updatePlayer(player, update) {
-  const progress = JSON.parse(player.progress);
-  if (!update(progress)) return null;
-  progress.revision = (progress.revision ?? 0) + 1;
-  const score = progress.solved.length + progress.battles.length;
-  save.run(JSON.stringify(progress), score, score === player.score ? player.score_time : Date.now(), player.id);
-  return { username: player.username, progress };
+function recordAction(player, incident, action, value) {
+  const current = getLab(player);
+  const outcome = patchLab(current, incident, action, value);
+  if (!outcome.lab) return { player: publicPlayer(player, current), message: outcome.message };
+  saveLab.run(player.id, JSON.stringify(outcome.lab), closedCount(outcome.lab), Date.now());
+  return { player: publicPlayer(player, outcome.lab), message: outcome.message };
 }
 
 app.disable('x-powered-by');
@@ -119,7 +137,7 @@ app.post('/api/auth/:action', async (request, response) => {
       const salt = randomBytes(16).toString('hex');
       const key = await deriveKey(password, salt, 64);
       if (userByName.get(username)) return response.status(409).json({ error: 'That username is already taken.' });
-      createPlayer.run(username, salt + ':' + key.toString('hex'), JSON.stringify(newProgress()));
+      createPlayer.run(username, salt + ':' + key.toString('hex'), '{}');
       player = userByName.get(username);
     } else {
       const [salt, hash] = (player?.password ?? (''.padEnd(32, '0') + ':' + ''.padEnd(128, '0'))).split(':');
@@ -141,23 +159,22 @@ app.post('/api/auth/:action', async (request, response) => {
   }
 });
 
-const challenges = chapters.flatMap(({ challenges }) => challenges);
 const gradingJobs = { javascript: 0, native: 0 };
 const configuredJobs = Number(process.env.TIDEBYTE_NATIVE_JOBS ?? 1);
 const nativeLimit = Number.isInteger(configuredJobs) && configuredJobs > 0 ? configuredJobs : 1;
 app.post('/api/grade', async (request, response) => {
   const { id, language, code } = request.body ?? {};
-  const challenge = challenges.find((entry) => entry.id === id);
+  const challenge = findIncident(id);
   if (!challenge || !Object.hasOwn(languageNames, language) ||
       typeof code !== 'string' || code.length > 24000 || !code.trim()) {
-    return response.status(400).json({ error: 'Choose a challenge and provide a solution of up to 24,000 characters.' });
+    return response.status(400).json({ error: 'Choose an incident and provide a repair of up to 24,000 characters.' });
   }
   if (language !== 'javascript' && !nativeRunners.includes(language)) {
     return response.status(503).json({ error: 'Native grading is unavailable. The server needs the Tidebyte runner image.' });
   }
   const player = getPlayer(request);
-  if (player && !awardSolve(JSON.parse(player.progress), id)) {
-    return response.status(409).json({ error: 'Complete the prerequisite challenges first.' });
+  if (player && stepOf(getLab(player).records[id]) < 2) {
+    return response.status(409).json({ error: 'Reproduce and diagnose the incident before submitting a repair.' });
   }
   const pool = language === 'javascript' ? 'javascript' : 'native';
   if (gradingJobs[pool] >= (pool === 'native' ? nativeLimit : 3)) {
@@ -168,7 +185,7 @@ app.post('/api/grade', async (request, response) => {
     const result = await grade(challenge, language, code);
     const current = player && getPlayer(request);
     if (current && result.results?.length === challenge.tests.length && result.results.every(({ passed }) => passed)) {
-      result.player = updatePlayer(current, (progress) => awardSolve(progress, id));
+      Object.assign(result, recordAction(current, challenge, 'repair', language));
     }
     return response.json(result);
   } finally {
@@ -176,16 +193,35 @@ app.post('/api/grade', async (request, response) => {
   }
 });
 
-app.post('/api/progress/:action', (request, response) => {
+app.post('/api/lab/:action', async (request, response) => {
   const player = getPlayer(request);
-  if (!player) return response.status(401).json({ error: 'Sign in to save your progress to your account.' });
+  if (!player) return response.status(401).json({ error: 'Sign in to save your incident log to your account.' });
   const { action } = request.params;
-  const { id, index, moves } = request.body ?? {};
-  const updated = updatePlayer(player, (progress) => action === 'battle'
-    ? awardBattle(progress, index, moves)
-    : applyGear(progress, action, id));
-  if (!updated) return response.status(409).json({ error: 'This action is unavailable.' });
-  return response.json({ player: updated });
+  const { id, value } = request.body ?? {};
+  const incident = findIncident(id);
+  if (!incident || !['probe', 'diagnose', 'debrief'].includes(action)) {
+    return response.status(400).json({ error: 'Choose an available incident action.' });
+  }
+  if (action === 'probe') {
+    if (!Number.isInteger(value) || !incident.probes[value]) {
+      return response.status(400).json({ error: 'Choose a probe for this incident.' });
+    }
+    if (gradingJobs.javascript >= 3) return response.status(429).json({ error: 'The lab is busy. Try again shortly.' });
+    gradingJobs.javascript += 1;
+    try {
+      const result = await grade({ ...incident, tests: [incident.probes[value]] }, 'javascript', incident.starter);
+      if (!result.results?.[0]) return response.status(500).json({ error: 'The probe could not run. Try again shortly.' });
+      const current = getPlayer(request);
+      if (!current) return response.status(401).json({ error: 'Sign in again to save this probe.' });
+      return response.json(recordAction(current, incident, action, { index: value, ...result.results[0] }));
+    } finally {
+      gradingJobs.javascript -= 1;
+    }
+  }
+  if (action === 'debrief' && (!value || typeof value !== 'object')) {
+    return response.status(400).json({ error: 'Choose a safeguard for this incident.' });
+  }
+  return response.json(recordAction(player, incident, action, value));
 });
 
 app.use('/api', (_request, response) => response.status(404).json({ error: 'Unknown API route.' }));

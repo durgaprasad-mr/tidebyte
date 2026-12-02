@@ -14,21 +14,9 @@ export function encodeInput(args) {
   return lines.join('\n') + '\n';
 }
 
-const inputTypes = {
-  'signal-stones': ['integer array', 'integer'],
-  'tide-marks': ['integer array'],
-  'smugglers-cipher': ['string'],
-  'distress-signal': ['string'],
-  'sealed-scroll': ['string'],
-  'drowned-ledger': ['integer array', 'integer array'],
-  'archive-keeper': ['integer array'],
-  'island-watch': ['integer matrix'],
-  'tide-engine': ['integer matrix'],
-};
-
 export function inputGuide(challenge) {
   const names = challenge.parameters.split(', ');
-  const fields = inputTypes[challenge.id].map((type, index) => `${names[index]} (${type})`).join(', ');
+  const fields = challenge.inputTypes.map((type, index) => `${names[index]} (${type})`).join(', ');
   return `Read ${fields} from standard input in that order. Each scalar is on a line. Arrays begin with their length, then the values on the next line (omitted when empty). Matrices begin with row and column counts, then one row per line. An empty matrix is a single 0. Print one JSON value.`;
 }
 
@@ -44,6 +32,6 @@ const programStarters = {
 
 export function starter(challenge, language) {
   return language === 'javascript'
-    ? `function ${challenge.functionName}(${challenge.parameters}) {\n  // Write your solution here.\n  \n}\n`
+    ? challenge.starter
     : programStarters[language];
 }
