@@ -51,12 +51,19 @@ export const strategies = {
   guarded: { name: 'Guarded transit', description: 'Reduce both outgoing and incoming damage.', impact: 0.80, signal: 0.87, incoming: 0.64 },
 };
 
-const starterGear = { owned: [], equipped: {} };
-
 export const findSector = (id) => sectors.find((sector) => sector.id === id);
 export const sectorForCase = (id) => sectors.find((sector) => sector.cases.includes(id));
-export const gearOf = (lab) => lab.gear ?? starterGear;
-export const isCleared = (lab, id) => Boolean(lab.trials?.[id]);
+// Tolerate saved progress from before gear/trials existed, or with a
+// malformed shape, instead of crashing the shop and loadout pages.
+export function gearOf(lab) {
+  const gear = lab?.gear;
+  return {
+    owned: Array.isArray(gear?.owned) ? gear.owned : [],
+    equipped: gear?.equipped && typeof gear.equipped === 'object' && !Array.isArray(gear.equipped)
+      ? gear.equipped : {},
+  };
+}
+export const isCleared = (lab, id) => Boolean(lab?.trials?.[id]);
 
 export function sectorOpen(lab, id) {
   const index = sectors.findIndex((sector) => sector.id === id);
@@ -64,11 +71,11 @@ export function sectorOpen(lab, id) {
 }
 
 export function caseAvailable(lab, id) {
-  return Boolean(lab.records[id]) || sectorOpen(lab, sectorForCase(id)?.id);
+  return Boolean(lab?.records?.[id]) || sectorOpen(lab, sectorForCase(id)?.id);
 }
 
 export function trialReady(lab, sector) {
-  return sectorOpen(lab, sector.id) && sector.cases.every((id) => lab.records[id]?.closed);
+  return sectorOpen(lab, sector.id) && sector.cases.every((id) => lab?.records?.[id]?.closed);
 }
 
 export function expeditionScore(lab) {
@@ -105,6 +112,7 @@ function damage(impact, signal, target) {
 export function simulateTrial(lab, sector, strategy) {
   const stats = crewStats(lab);
   const plan = strategies[strategy];
+  if (!plan) throw new Error('Choose a trial strategy.');
   let hull = stats.hull;
   const threats = sector.threats.map((entry) => ({ ...entry, remaining: entry.hull }));
   const rounds = [];
@@ -123,7 +131,7 @@ export function simulateTrial(lab, sector, strategy) {
 }
 
 function update(lab, fields, message, result) {
-  return { lab: { ...lab, ...fields, revision: lab.revision + 1 }, message, result };
+  return { lab: { ...lab, ...fields, revision: (Number.isInteger(lab?.revision) ? lab.revision : 0) + 1 }, message, result };
 }
 
 export function expeditionAction(lab, action, id, strategy) {

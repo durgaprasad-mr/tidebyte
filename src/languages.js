@@ -31,7 +31,5 @@ const programStarters = {
 };
 
 export function starter(challenge, language) {
-  return language === 'javascript'
-    ? challenge.starter
-    : programStarters[language];
+  return programStarters[language] ?? challenge.starter;
 }

@@ -84,7 +84,7 @@ export function desk(lab) {
 function evidence(incident, record) {
   const results = record?.probes ?? [];
   if (!results.length) return '<p class="muted">Run a probe to capture the input and the console’s output.</p>';
-  return `<div class="evidence-list">${[...results].reverse().map(({ index, actual, mismatch }) => {
+  return `<div class="evidence-list">${[...results].reverse().filter(({ index }) => incident.probes[index]).map(({ index, actual, mismatch }) => {
     const probe = incident.probes[index];
     return `<article class="evidence-entry">
       <div class="evidence-heading"><strong>${escape(probe.label)}</strong>
@@ -143,7 +143,7 @@ function stageContent(incident, record, stage, language, languages, formData) {
     return `<div class="closure"><span class="closure-icon">${icon('check')}</span>
       <h2>Incident closed</h2><span class="overline">${icon('coins')} +${incidentReward} supply credits</span><p>${escape(incident.lesson)}</p>
       <dl><div><dt>Safeguard</dt><dd>${escape(incident.protections[incident.protection])}</dd></div>
-        <div><dt>Repair language</dt><dd>${languageNames[record.repair.language]}</dd></div>
+        <div><dt>Repair language</dt><dd>${languageNames[record.repair?.language] ?? 'JavaScript'}</dd></div>
         ${record.closed.notes ? `<div><dt>Shift note</dt><dd>${escape(record.closed.notes)}</dd></div>` : ''}</dl>
       <div class="trial-actions"><a class="button primary" href="#map">Continue on station map</a>
         <a class="button secondary" href="#desk">Back to incident desk</a></div>
@@ -191,11 +191,12 @@ export function workbench({ incident, record, stage, language, languages, messag
 
 export function testResults(incident, result) {
   if (result.error) return `<strong class="failed">The repair could not run</strong><pre>${escape(result.error)}</pre>`;
-  const passed = result.results.filter((check) => check.passed).length;
+  const checks = Array.isArray(result.results) ? result.results : [];
+  const passed = checks.filter((check) => check.passed).length;
   return `<strong class="${passed === incident.tests.length ? 'passed' : 'failed'}">${passed}/${incident.tests.length} checks passed</strong>
-    <ul>${result.results.map((check, index) => `<li>${icon(check.passed ? 'check' : 'x')}
-      <span>${escape(incident.tests[index].label)}${check.passed ? '' :
-      check.error ? ` · ${escape(check.error)}` : ` · Expected <code>${json(incident.tests[index].expected)}</code>, got <code>${json(check.actual)}</code>`}</span></li>`).join('')}</ul>`;
+    <ul>${checks.map((check, index) => `<li>${icon(check.passed ? 'check' : 'x')}
+      <span>${escape(incident.tests[index]?.label ?? `Check ${index + 1}`)}${check.passed ? '' :
+      check.error ? ` · ${escape(check.error)}` : ` · Expected <code>${json(incident.tests[index]?.expected)}</code>, got <code>${json(check.actual)}</code>`}</span></li>`).join('')}</ul>`;
 }
 
 export function logPage(lab) {

@@ -4,7 +4,7 @@ import { caseAvailable, expeditionAction, findSector, strategies, trialReady } f
 import { lockedPage, stationMap, supplyPage, trialPage } from './expedition-views.js';
 import { escape } from './html.js';
 import { findIncident } from './incidents.js';
-import { newLab, patchLab, stepOf } from './lab.js';
+import { newLab, normalizeLab, patchLab, stepOf } from './lab.js';
 import { starter } from './languages.js';
 import { accountDialog, crewPage, desk, header, logPage, settingsDialog, standings, testResults, workbench } from './views.js';
 import './style.css';
@@ -13,7 +13,13 @@ const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 const guest = { title: '', lab: newLab(), drafts: {}, languages: {} };
 try {
-  Object.assign(guest, JSON.parse(localStorage.getItem(storageKey)));
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    if (typeof saved.title === 'string') guest.title = saved.title;
+    guest.lab = normalizeLab(saved.lab);
+    if (saved.drafts && typeof saved.drafts === 'object' && !Array.isArray(saved.drafts)) guest.drafts = saved.drafts;
+    if (saved.languages && typeof saved.languages === 'object' && !Array.isArray(saved.languages)) guest.languages = saved.languages;
+  }
 } catch {
   // The lab can run for this session without browser storage.
 }
@@ -69,7 +75,7 @@ function mountEditor(incident) {
   const key = `${incident.id}/${language}`;
   import('./editor.js').then(async ({ createEditor }) => {
     if (!parent.isConnected) return;
-    const view = await createEditor(parent, guest.drafts[key] ?? starter(incident, language), language, (draft) => {
+    const view = await createEditor(parent, typeof guest.drafts[key] === 'string' ? guest.drafts[key] : starter(incident, language), language, (draft) => {
       guest.drafts[key] = draft;
       persist();
     });
@@ -172,7 +178,7 @@ function runJavaScript(incident, code, tests = incident.tests) {
 }
 
 function adopt(response) {
-  if (response.player && response.player.lab.revision >= account.lab.revision) {
+  if (response.player && (!account || response.player.lab.revision >= account.lab.revision)) {
     account = response.player;
   }
   if (response.lab) {

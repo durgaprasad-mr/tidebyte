@@ -74,10 +74,12 @@ function gradeJavaScript(challenge, code) {
     }, 6000);
     worker.once('message', (payload) => {
       clearTimeout(timer);
+      worker.terminate();
       resolve(payload);
     });
     worker.once('error', () => {
       clearTimeout(timer);
+      worker.terminate();
       resolve({ error: 'The JavaScript engine could not start.' });
     });
   });

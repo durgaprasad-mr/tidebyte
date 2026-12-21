@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { findIncident } from '../src/incidents.js';
-import { newLab, patchLab, stepOf } from '../src/lab.js';
+import { normalizeLab, patchLab, stepOf } from '../src/lab.js';
 import { caseAvailable, expeditionAction, expeditionScore } from '../src/expedition.js';
 import { languageNames } from '../src/languages.js';
 import { grade, nativeLanguages } from './grading.js';
@@ -81,7 +81,12 @@ function getPlayer(request) {
 
 function getLab(player) {
   const result = readLab.get(player.id);
-  return result ? JSON.parse(result.data) : newLab();
+  if (!result) return normalizeLab(null);
+  try {
+    return normalizeLab(JSON.parse(result.data));
+  } catch {
+    return normalizeLab(null);
+  }
 }
 
 function publicPlayer(player, lab) {
@@ -257,7 +262,9 @@ app.use((error, _request, response, _next) => {
   response.status(clientError ? error.status : 500).json({ error: clientError ? 'Invalid request body.' : 'The server could not complete the request.' });
 });
 
-const port = Number(process.env.PORT ?? 3000);
+const configuredPort = Number(process.env.PORT ?? 3000);
+const port = Number.isInteger(configuredPort) && configuredPort >= 0 && configuredPort <= 65535
+  ? configuredPort : 3000;
 app.listen(port, process.env.HOST ?? '0.0.0.0', () => {
   console.log(`Tidebyte listening on port ${port}. Native languages: ${nativeRunners.join(', ') || 'none'}.`);
 });
