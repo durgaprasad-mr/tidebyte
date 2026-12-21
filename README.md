@@ -10,6 +10,8 @@ A coastal coding game where you debug simulated incidents, ship tested repairs, 
 
 ![Animated checklist: an incident is reported, the repair is debugged, five checks pass, and gear is earned to clear the sector, while a progress ring fills to 100%](docs/images/how-it-works.gif)
 
+![Realtime gameplay: solving The vanishing zero incident — probe, diagnose, repair, checks pass, incident closed](docs/images/live-gameplay.gif)
+
 ![Tidebyte’s incident desk with the six coastal cases and shift status](docs/images/tidebyte-incident-desk.png)
 
 ## How a shift works
@@ -31,9 +33,6 @@ Choose a strategy and run the trial. The craft and simulated threats exchange at
 
 ## Gameplay gallery
 
-<details>
-<summary>View Tidebyte screenshots</summary>
-
 Screenshots from the running app. The loadout, trial, and standings use demo accounts.
 
 ![Tidebyte station map showing which investigations unlock each trial](docs/images/tidebyte-station-map.png)
@@ -46,7 +45,6 @@ Screenshots from the running app. The loadout, trial, and standings use demo acc
 
 ![Tidebyte crew standings showing three demo accounts with their incident and trial scores](docs/images/tidebyte-crew-standings.png)
 
-</details>
 
 ## Play locally (guest mode)
 
