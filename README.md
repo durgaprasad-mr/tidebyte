@@ -48,6 +48,27 @@ Screenshots from the running app. The loadout, trial, and standings use demo acc
 ![Tidebyte crew standings showing three demo accounts with their incident and trial scores](docs/images/tidebyte-crew-standings.png)
 
 
+## Grading accuracy and progress analytics
+
+Check results are compared structurally (`deepEqual` in
+`src/grade-js.js`), not by stringified JSON: object key order does not
+matter, `-0` equals `0`, and floats differing only by rounding (relative
+tolerance 1e-9, so `0.1 + 0.2` passes against `0.3`) still pass — while
+different values, reordered arrays, and extra or missing keys still fail.
+Malformed grading requests (empty or oversized code, invalid function
+name, missing/malformed checks) return a reportable error instead of
+throwing inside the worker.
+
+`src/analytics.js` derives progress analytics from saved lab state —
+completion percentage, per-sector progress, probe hit rate (share of
+probes that reproduced a failure), score, and credits — defensively, so
+corrupt or legacy saves report a fresh lab instead of crashing.
+
+Local performance is measured in [BENCHMARKS.md](BENCHMARKS.md)
+(`npm run bench`): a full five-check QuickJS grade took a median
+12.76 ms on the benchmark machine. Docker-native grading is slower and
+is not covered by those numbers.
+
 ## Play locally (guest mode)
 
 Use Git and Node.js 22.13 or newer.
@@ -83,6 +104,7 @@ The default database is `data/tidebyte.db`. Set `TIDEBYTE_DB` to change its loca
 ```sh
 npm test
 npm run build
+npm run bench
 ```
 
 `npm test` uses the built-in Node test runner — no extra test dependencies. It covers the incident contracts (every starter fails a probe; a reference repair passes all five checks), the investigation flow, sector/gear/trial progression, the native-grading input format, and the JavaScript grader, including timeouts and exotic return values.
