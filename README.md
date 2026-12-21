@@ -12,6 +12,8 @@ A coastal coding game where you debug simulated incidents, ship tested repairs, 
 
 ![Realtime gameplay: solving The vanishing zero incident — probe, diagnose, repair, checks pass, incident closed](docs/images/live-gameplay.gif)
 
+![Raw screenshot of the running Tidebyte app: the incident desk with cursor visible](docs/images/live-gameplay.png)
+
 ![Tidebyte’s incident desk with the six coastal cases and shift status](docs/images/tidebyte-incident-desk.png)
 
 ## How a shift works
