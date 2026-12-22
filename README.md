@@ -10,11 +10,9 @@ A coastal coding game where you debug simulated incidents, ship tested repairs, 
 
 ![Animated checklist: an incident is reported, the repair is debugged, five checks pass, and gear is earned to clear the sector, while a progress ring fills to 100%](docs/images/how-it-works.gif)
 
-![Realtime gameplay: solving The vanishing zero incident — probe, diagnose, repair, checks pass, incident closed](docs/images/live-gameplay.gif)
 
 ![Raw screenshot of the running Tidebyte app: the incident desk with cursor visible](docs/images/live-gameplay.png)
 
-![Tidebyte’s incident desk with the six coastal cases and shift status](docs/images/tidebyte-incident-desk.png)
 
 ## How a shift works
 
@@ -37,15 +35,12 @@ Choose a strategy and run the trial. The craft and simulated threats exchange at
 
 Screenshots from the running app. The loadout, trial, and standings use demo accounts.
 
-![Tidebyte station map showing which investigations unlock each trial](docs/images/tidebyte-station-map.png)
 
 ![Tidebyte repair editor showing the failed checks alongside their probe evidence](docs/images/tidebyte-repair-editor.png)
 
 ![Tidebyte’s offshore storm trial in progress, with craft and threat hull meters](docs/images/tidebyte-trial.png)
 
-![Tidebyte loadout showing equipped gear and craft stats](docs/images/tidebyte-loadout.png)
 
-![Tidebyte crew standings showing three demo accounts with their incident and trial scores](docs/images/tidebyte-crew-standings.png)
 
 
 ## Grading accuracy and progress analytics
@@ -117,9 +112,6 @@ npm run bench
 - **Native repairs are whole programs**, not functions: they read the documented stdin format and print one JSON value, and each check runs the program again inside its container, so grading is slower than the JavaScript path.
 - The server is a single Node process with a local SQLite file; it is built for a classroom or small group, not public-scale hosting.
 
-## Rename the app
-
-Open **Settings → App name** to set a name for the current browser. Edit `defaultTitle` in `src/brand.js` to change the default for all visitors, then rebuild. You can rename the GitHub repository in its repository settings.
 
 ## Contributing
 
